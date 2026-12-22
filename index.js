@@ -2,6 +2,7 @@
 import { MeianSocket, MeianDataHandler, MeianLogger, MeianConnection, MeianStatusDecoder } from 'ialarm'
 import { MqttPublisher } from './utils/mqtt-publisher.js'
 import { configHandler } from './utils/config-handler.js'
+import { getStatusCommands } from './utils/status-commands.js'
 
 export const ialarmMqtt = (config) => {
   const logger = MeianLogger(config.debug ? 'debug' : 'info')
@@ -355,29 +356,8 @@ export const ialarmMqtt = (config) => {
    */
   async function fetchStatus () {
     try {
-      if (!configHandler.isFeatureEnabled(config, ['armDisarm', 'sensors'])) {
-        return
-      }
-
-      const commands = []
-      if (configHandler.isFeatureEnabled(config, 'sensors')) {
-        // sensor status with names, type, etc
-        commands.push('GetByWay')
-      }
-      // if needed fetch zones
-      if ((!zonesCache.zones || zonesCache.zones.length === 0) &&
-        configHandler.isFeatureEnabled(config, 'zoneNames')) {
-        commands.push('GetZone')
-      }
-
-      // if needed fetch alarm/area status
-      if (configHandler.isFeatureEnabled(config, 'armDisarm')) {
-        const command = config.server.areas > 1 ? 'GetArea' : 'GetAlarmStatus'
-        commands.push(command)
-      }
-
-      // 1, 2 or 3 commands
-      executeCommand(commands)
+      const commands = getStatusCommands(config.server, zonesCache.zones)
+      if (commands.length) executeCommand(commands)
     } catch (error) {
       handleError(error)
     }
